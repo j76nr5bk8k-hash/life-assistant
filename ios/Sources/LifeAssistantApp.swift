@@ -47,50 +47,126 @@ struct HomeView: View {
     }
 }
 
+struct TaskItem: Identifiable, Codable {
+    var id = UUID()
+    var title: String
+    var dueDate: Date
+    var isCompleted = false
+}
+
 struct TasksView: View {
     @State private var task = ""
-    @State private var tasks: [String] = []
+    @State private var dueDate = Calendar.current.startOfDay(for: .now)
+    @State private var tasks: [TaskItem] = []
     @AppStorage("lifeAssistant.savedTasks") private var savedTasks = "[]"
+
+    private var pendingTasks: [TaskItem] {
+        tasks.filter { !$0.isCompleted }.sorted { $0.dueDate < $1.dueDate }
+    }
+
+    private var completedTasks: [TaskItem] {
+        tasks.filter(\\.isCompleted)
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section("Přidat úkol") {
-                    HStack {
-                        TextField("Co je potřeba udělat?", text: $task)
-                        Button("Přidat") {
-                            let value = task.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard !value.isEmpty else { return }
-                            tasks.append(value)
-                            task = ""
-                        }
-                        .disabled(task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    TextField("Co je potřeba udělat?", text: $task)
+                    DatePicker("Termín", selection: $dueDate, displayedComponents: .date)
+                    Button {
+                        addTask()
+                    } label: {
+                        Label("Přidat úkol", systemImage: "plus.circle.fill")
                     }
+                    .disabled(task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                Section("Úkoly") {
-                    if tasks.isEmpty {
-                        Text("Zatím tu nejsou žádné úkoly.")
+
+                Section("K dokončení") {
+                    if pendingTasks.isEmpty {
+                        Text("Vše hotovo. Zatím tu nejsou žádné otevřené úkoly.")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(tasks.indices, id: \.self) { index in
-                        Text(tasks[index])
+                    ForEach(pendingTasks) { item in
+                        taskRow(item)
                     }
-                    .onDelete { tasks.remove(atOffsets: $0) }
+                    .onDelete { offsets in
+                        deleteTasks(from: pendingTasks, at: offsets)
+                    }
+                }
+
+                if !completedTasks.isEmpty {
+                    Section("Hotovo") {
+                        ForEach(completedTasks) { item in
+                            taskRow(item)
+                        }
+                        .onDelete { offsets in
+                            deleteTasks(from: completedTasks, at: offsets)
+                        }
+                    }
                 }
             }
             .navigationTitle("Plán")
-        }
-        .onAppear {
-            if let data = savedTasks.data(using: .utf8),
-               let decoded = try? JSONDecoder().decode([String].self, from: data) {
-                tasks = decoded
+            .toolbar {
+                EditButton()
             }
         }
+        .onAppear(perform: loadTasks)
         .onChange(of: tasks) { _, newTasks in
-            guard let data = try? JSONEncoder().encode(newTasks),
-                  let encoded = String(data: data, encoding: .utf8) else { return }
-            savedTasks = encoded
+            saveTasks(newTasks)
         }
+    }
+
+    @ViewBuilder
+    private func taskRow(_ item: TaskItem) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                toggleTask(item)
+            } label: {
+                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(item.isCompleted ? .green : .secondary)
+            }
+            .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.title)
+                    .strikethrough(item.isCompleted)
+                    .foregroundStyle(item.isCompleted ? .secondary : .primary)
+                Label(item.dueDate.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func addTask() {
+        let title = task.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        tasks.append(TaskItem(title: title, dueDate: dueDate))
+        task = ""
+        dueDate = Calendar.current.startOfDay(for: .now)
+    }
+
+    private func toggleTask(_ item: TaskItem) {
+        guard let index = tasks.firstIndex(where: { $0.id == item.id }) else { return }
+        tasks[index].isCompleted.toggle()
+    }
+
+    private func deleteTasks(from section: [TaskItem], at offsets: IndexSet) {
+        let ids = offsets.map { section[$0].id }
+        tasks.removeAll { ids.contains($0.id) }
+    }
+
+    private func loadTasks() {
+        guard let data = savedTasks.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode([TaskItem].self, from: data) else { return }
+        tasks = decoded
+    }
+
+    private func saveTasks(_ value: [TaskItem]) {
+        guard let data = try? JSONEncoder().encode(value),
+              let encoded = String(data: data, encoding: .utf8) else { return }
+        savedTasks = encoded
     }
 }
 

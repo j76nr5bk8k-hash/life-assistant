@@ -28,6 +28,18 @@ struct MainTabView: View {
 }
 
 struct HomeView: View {
+    @AppStorage("lifeAssistant.savedTasks") private var savedTasks = "[]"
+
+    private var pendingTasks: [TaskItem] {
+        guard let data = savedTasks.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode([TaskItem].self, from: data) else { return [] }
+        return decoded.filter { !$0.isCompleted }.sorted { $0.dueDate < $1.dueDate }
+    }
+
+    private var overdueCount: Int {
+        pendingTasks.filter { Calendar.current.startOfDay(for: $0.dueDate) < Calendar.current.startOfDay(for: .now) }.count
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -36,8 +48,34 @@ struct HomeView: View {
                     Text("Vaše rodina, domácnost a plány na jednom místě.")
                         .foregroundStyle(.secondary)
                 }
+                Section("Přehled úkolů") {
+                    HStack {
+                        Label("Otevřené úkoly", systemImage: "checklist")
+                        Spacer()
+                        Text("\(pendingTasks.count)")
+                            .font(.title3.weight(.semibold))
+                            .monospacedDigit()
+                    }
+                    if overdueCount > 0 {
+                        Label("\(overdueCount) úkolů po termínu", systemImage: "exclamationmark.circle.fill")
+                            .foregroundStyle(.red)
+                    }
+                    if pendingTasks.isEmpty {
+                        Text("Nemáte žádné otevřené úkoly.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(pendingTasks.prefix(3)) { item in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.title)
+                                Label(item.dueDate.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
+                                    .font(.caption)
+                                    .foregroundStyle(Calendar.current.startOfDay(for: item.dueDate) < Calendar.current.startOfDay(for: .now) ? .red : .secondary)
+                            }
+                        }
+                    }
+                    NavigationLink("Zobrazit všechny úkoly", destination: TasksView())
+                }
                 Section("Rychlý přístup") {
-                    NavigationLink("Moje úkoly", destination: TasksView())
                     NavigationLink("AI asistent", destination: AssistantView())
                     NavigationLink("Rodinný přehled", destination: FamilyView())
                 }

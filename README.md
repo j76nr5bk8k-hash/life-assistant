@@ -15,3 +15,6 @@ GitHub Actions workflow v `.github/workflows/pages.yml` nasazuje obsah repozitá
 
 ## Omezení prototypu
 AI není napojena na cloudový model; text se mění na návrh úkolu lokálně. Úkoly zůstávají v localStorage tohoto prohlížeče a mezi telefony se nesynchronizují. Nezadávej citlivé údaje.
+
+## Deployment status
+Automatické nasazení probíhá přes GitHub Actions. Každý nový commit spouští samostatný deployment.

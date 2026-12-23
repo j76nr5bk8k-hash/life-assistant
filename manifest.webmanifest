@@ -1,0 +1,1 @@
+{"name":"Life Assistant","short_name":"Life Assistant","description":"Osobní a rodinný asistent v češtině","lang":"cs-CZ","start_url":"./","scope":"./","display":"standalone","background_color":"#f4f6fb","theme_color":"#111827","icons":[{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}

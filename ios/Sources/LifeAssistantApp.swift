@@ -50,6 +50,8 @@ struct HomeView: View {
 struct TasksView: View {
     @State private var task = ""
     @State private var tasks: [String] = []
+    @AppStorage("lifeAssistant.savedTasks") private var savedTasks = "[]"
+
     var body: some View {
         NavigationStack {
             List {
@@ -77,6 +79,17 @@ struct TasksView: View {
                 }
             }
             .navigationTitle("Plán")
+        }
+        .onAppear {
+            if let data = savedTasks.data(using: .utf8),
+               let decoded = try? JSONDecoder().decode([String].self, from: data) {
+                tasks = decoded
+            }
+        }
+        .onChange(of: tasks) { _, newTasks in
+            guard let data = try? JSONEncoder().encode(newTasks),
+                  let encoded = String(data: data, encoding: .utf8) else { return }
+            savedTasks = encoded
         }
     }
 }

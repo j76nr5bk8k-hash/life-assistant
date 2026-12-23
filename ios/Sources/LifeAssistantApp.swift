@@ -247,7 +247,7 @@ struct PlantsView: View {
     @State private var newPlantNote = ""
     @AppStorage("lifeAssistant.savedPlants") private var savedPlants = ""
 
-    private var protectedCount: Int { plants.filter(\\.winterProtected).count }
+    private var protectedCount: Int { plants.filter(\.winterProtected).count }
 
     var body: some View {
         NavigationStack {
@@ -256,12 +256,12 @@ struct PlantsView: View {
                     HStack {
                         Label("Rostlin celkem", systemImage: "leaf")
                         Spacer()
-                        Text("\\(plants.count)").font(.title3.weight(.semibold)).monospacedDigit()
+                        Text("\(plants.count)").font(.title3.weight(.semibold)).monospacedDigit()
                     }
                     HStack {
                         Label("Zimně chráněno", systemImage: "shield.lefthalf.filled")
                         Spacer()
-                        Text("\\(protectedCount) / \\(plants.count)").foregroundStyle(.secondary).monospacedDigit()
+                        Text("\(protectedCount) / \(plants.count)").foregroundStyle(.secondary).monospacedDigit()
                     }
                     Text("Stav ochrany si označ ručně. Aplikace zatím neposílá automatická mrazová upozornění.")
                         .font(.caption)

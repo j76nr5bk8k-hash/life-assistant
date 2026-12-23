@@ -108,14 +108,6 @@ struct FamilyView: View {
 }
 
 struct MoreView: View {
-    private let modules = [
-        ("Domácnost", "house.and工具"),
-        ("Rostliny", "leaf"),
-        ("Finance", "chart.pie"),
-        ("Nákupy", "cart"),
-        ("Návyky", "repeat"),
-        ("Nastavení", "gearshape")
-    ]
     var body: some View {
         NavigationStack {
             List {

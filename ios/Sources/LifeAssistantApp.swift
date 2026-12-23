@@ -65,7 +65,7 @@ struct TasksView: View {
     }
 
     private var completedTasks: [TaskItem] {
-        tasks.filter(\\.isCompleted)
+        tasks.filter(\.isCompleted)
     }
 
     var body: some View {

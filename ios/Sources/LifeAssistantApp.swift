@@ -234,16 +234,144 @@ struct FamilyView: View {
     }
 }
 
+struct PlantItem: Identifiable, Codable {
+    var id = UUID()
+    var name: String
+    var note: String
+    var winterProtected: Bool
+}
+
+struct PlantsView: View {
+    @State private var plants: [PlantItem] = []
+    @State private var newPlantName = ""
+    @State private var newPlantNote = ""
+    @AppStorage("lifeAssistant.savedPlants") private var savedPlants = ""
+
+    private var protectedCount: Int { plants.filter(\\.winterProtected).count }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Zimní přehled") {
+                    HStack {
+                        Label("Rostlin celkem", systemImage: "leaf")
+                        Spacer()
+                        Text("\\(plants.count)").font(.title3.weight(.semibold)).monospacedDigit()
+                    }
+                    HStack {
+                        Label("Zimně chráněno", systemImage: "shield.lefthalf.filled")
+                        Spacer()
+                        Text("\\(protectedCount) / \\(plants.count)").foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    Text("Stav ochrany si označ ručně. Aplikace zatím neposílá automatická mrazová upozornění.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section("Moje rostliny") {
+                    if plants.isEmpty {
+                        Text("Zatím tu nejsou žádné rostliny.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(plants) { plant in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(plant.name).font(.headline)
+                                Spacer()
+                                Button {
+                                    toggleProtection(for: plant)
+                                } label: {
+                                    Image(systemName: plant.winterProtected ? "shield.fill" : "shield")
+                                        .foregroundStyle(plant.winterProtected ? .green : .secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(plant.winterProtected ? "Označit jako nechráněnou" : "Označit jako chráněnou")
+                            }
+                            if !plant.note.isEmpty {
+                                Text(plant.note).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Text(plant.winterProtected ? "Zimní ochrana označena" : "Zimní ochrana neoznačena")
+                                .font(.caption)
+                                .foregroundStyle(plant.winterProtected ? .green : .orange)
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    .onDelete { offsets in plants.remove(atOffsets: offsets) }
+                }
+
+                Section("Přidat rostlinu") {
+                    TextField("Název rostliny", text: $newPlantName)
+                    TextField("Poznámka (např. umístění nebo péče)", text: $newPlantNote, axis: .vertical)
+                    Button(action: addPlant) {
+                        Label("Přidat rostlinu", systemImage: "plus.circle.fill")
+                    }
+                    .disabled(newPlantName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .navigationTitle("Rostliny")
+            .toolbar { EditButton() }
+        }
+        .onAppear(perform: loadPlants)
+        .onChange(of: plants) { _, value in savePlants(value) }
+    }
+
+    private func addPlant() {
+        let name = newPlantName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        plants.append(PlantItem(name: name, note: newPlantNote.trimmingCharacters(in: .whitespacesAndNewlines), winterProtected: false))
+        newPlantName = ""
+        newPlantNote = ""
+    }
+
+    private func toggleProtection(for plant: PlantItem) {
+        guard let index = plants.firstIndex(where: { $0.id == plant.id }) else { return }
+        plants[index].winterProtected.toggle()
+    }
+
+    private func loadPlants() {
+        if let data = savedPlants.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([PlantItem].self, from: data) {
+            plants = decoded
+        } else {
+            plants = [
+                PlantItem(name: "Trachycarpus fortunei", note: "Palma čínská", winterProtected: false),
+                PlantItem(name: "Musa basjoo", note: "Banánovník – zimní ochrana oddenku", winterProtected: false),
+                PlantItem(name: "Oliva", note: "Olivovník v zahradě", winterProtected: false),
+                PlantItem(name: "Zimolez Henryův", note: "Stálezelená popínavá rostlina", winterProtected: false)
+            ]
+            savePlants(plants)
+        }
+    }
+
+    private func savePlants(_ value: [PlantItem]) {
+        guard let data = try? JSONEncoder().encode(value),
+              let encoded = String(data: data, encoding: .utf8) else { return }
+        savedPlants = encoded
+    }
+}
+
 struct MoreView: View {
     var body: some View {
         NavigationStack {
             List {
-                Label("Domácnost", systemImage: "house")
-                Label("Rostliny", systemImage: "leaf")
-                Label("Finance", systemImage: "chart.pie")
-                Label("Nákupy", systemImage: "cart")
-                Label("Návyky", systemImage: "repeat")
-                Label("Nastavení", systemImage: "gearshape")
+                NavigationLink { ContentUnavailableView("Domácnost", systemImage: "house", description: Text("Ovládání domácnosti a zařízení bude doplněno.")) } label: {
+                    Label("Domácnost", systemImage: "house")
+                }
+                NavigationLink { PlantsView() } label: {
+                    Label("Rostliny", systemImage: "leaf")
+                }
+                NavigationLink { ContentUnavailableView("Finance", systemImage: "chart.pie", description: Text("Přehled rozpočtu a výdajů bude doplněn.")) } label: {
+                    Label("Finance", systemImage: "chart.pie")
+                }
+                NavigationLink { ContentUnavailableView("Nákupy", systemImage: "cart", description: Text("Rodinné nákupní seznamy budou doplněny.")) } label: {
+                    Label("Nákupy", systemImage: "cart")
+                }
+                NavigationLink { ContentUnavailableView("Návyky", systemImage: "repeat", description: Text("Sledování návyků bude doplněno.")) } label: {
+                    Label("Návyky", systemImage: "repeat")
+                }
+                NavigationLink { ContentUnavailableView("Nastavení", systemImage: "gearshape", description: Text("Nastavení aplikace bude doplněno.")) } label: {
+                    Label("Nastavení", systemImage: "gearshape")
+                }
             }
             .navigationTitle("Další")
         }
